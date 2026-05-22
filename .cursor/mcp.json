@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "agentdesk": {
+      "command": "node",
+      "args": [
+        "C:\\Users\\aless\\Desktop\\agentdesk\\scripts\\agentdesk-mcp.mjs",
+        "--project=C:\\Users\\aless\\Desktop\\agentdesk",
+        "--target-url=http://localhost:3002"
+      ],
+      "env": {
+        "AGENTDESK_PROJECT_DIR": "C:\\Users\\aless\\Desktop\\agentdesk",
+        "AGENTDESK_ENABLE_HOST_SUBPROCESS": "true",
+        "AGENTDESK_TARGET_URL": "http://localhost:3002"
+      }
+    }
+  }
+}

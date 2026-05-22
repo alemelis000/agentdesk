@@ -1,0 +1,22 @@
+services:
+  sandbox:
+    image: python:3.12-slim
+    working_dir: /workspace
+    volumes:
+      - "${AGENTDESK_PROJECT_DIR:-.}:/workspace:rw"
+    environment:
+      - PYTHONUNBUFFERED=1
+    command: ["tail", "-f", "/dev/null"]
+    # Resource limits — keep the sandbox from consuming host resources
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 1G
+    # Drop all capabilities for defence-in-depth
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    # No outbound internet by default; override with a network block if needed
+    network_mode: none

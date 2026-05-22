@@ -1,0 +1,46 @@
+# AgentDesk MCP — Cursor Rules
+
+AgentDesk is connected as an MCP server. These tools give you eyes and hands inside the running app — use them on every non-trivial code change.
+
+## Always do this after editing UI code
+
+1. `execute_command` — build or restart the dev server
+2. `view_browser_state { action: "screenshot" }` — see the actual result
+3. If broken → `manage_snapshots { action: "rollback", snapshot_id: "<last-good>" }`
+
+Do not report a UI task as done without a screenshot confirming it looks correct.
+
+## Always do this after editing API/backend code
+
+1. `execute_command` — run the test suite (`npm test`, `pytest`, etc.)
+2. If tests pass and the API has a UI → `view_browser_state` to confirm end-to-end
+
+## File operations
+
+- Use `read_write_file { action: "read" }` before every edit — never assume you know the current file content.
+- Use `read_write_file { action: "list" }` to explore unknown directory structures.
+- Use `search_workspace` to locate symbols or strings across the codebase instead of reading files speculatively.
+
+## Playwright quick reference
+
+| action | use when |
+|---|---|
+| `screenshot` | confirm visual state after any change |
+| `navigate` | open a specific route |
+| `click` | trigger a button or link by CSS selector |
+| `type` | fill a form field (click it first) |
+| `wait` | wait for a selector to appear after an async action |
+| `scroll` | reach content below the fold |
+
+## Rollback pattern
+
+Every `execute_command` call creates an automatic snapshot. If you break something:
+
+```
+manage_snapshots { action: "list" }           // see available snapshots
+manage_snapshots { action: "rollback", snapshot_id: "<hash>" }  // restore
+```
+
+## Guardrails
+
+`.env`, SSH keys, and certs are write-protected. If a command is blocked, read the error and adjust — do not try to bypass the policy.

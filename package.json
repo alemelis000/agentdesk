@@ -1,0 +1,92 @@
+{
+  "name": "agentdesk",
+  "private": false,
+  "version": "0.1.0",
+  "description": "Visual context and MCP tooling for AI coding agents — Playwright browser, file workspace, snapshots, visual regression, and test flow recording.",
+  "type": "module",
+  "license": "MIT",
+  "author": "AgentDesk Contributors",
+  "homepage": "https://github.com/agentdesk/agentdesk#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/agentdesk/agentdesk.git"
+  },
+  "bugs": {
+    "url": "https://github.com/agentdesk/agentdesk/issues"
+  },
+  "keywords": [
+    "ai",
+    "agent",
+    "mcp",
+    "playwright",
+    "cursor",
+    "claude-code",
+    "visual-regression",
+    "sandbox",
+    "developer-tools",
+    "llm"
+  ],
+  "bin": {
+    "agentdesk": "scripts/agentdesk-start.mjs",
+    "agentdesk-init": "scripts/agentdesk-init.mjs",
+    "agentdesk-mcp": "scripts/agentdesk-mcp.mjs",
+    "agentdesk-agent": "scripts/agentdesk-agent.mjs",
+    "agentdesk-watch": "scripts/agentdesk-watch.mjs",
+    "agentdesk-demo": "scripts/agentdesk-demo.mjs",
+    "agentdesk-doctor": "scripts/agentdesk-doctor.mjs",
+    "agentdesk-status": "scripts/agentdesk-status.mjs",
+    "agentdesk-reset": "scripts/agentdesk-reset.mjs",
+    "agentdesk-install": "scripts/agentdesk-install.mjs"
+  },
+  "files": [
+    "scripts",
+    "packages/backend/app",
+    "packages/backend/tests",
+    "packages/backend/pyproject.toml",
+    "packages/backend/requirements.txt",
+    "packages/backend/README.md",
+    "packages/frontend/src",
+    "packages/frontend/public",
+    "packages/frontend/index.html",
+    "packages/frontend/package.json",
+    "packages/frontend/package-lock.json",
+    "packages/frontend/vite.config.ts",
+    "packages/frontend/tsconfig*.json",
+    "packages/frontend/eslint.config.js",
+    "packages/frontend/README.md",
+    "!packages/backend/app/**/__pycache__",
+    "!packages/backend/tests/**/__pycache__",
+    "!packages/backend/**/*.pyc",
+    "!packages/backend/*.egg-info",
+    "!packages/frontend/src/assets/react.svg",
+    "!packages/frontend/src/assets/vite.svg",
+    "agentdesk.toml",
+    "README.md",
+    "CLAUDE.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node scripts/agentdesk-start.mjs",
+    "agentdesk": "node scripts/agentdesk-start.mjs",
+    "agentdesk:init": "node scripts/agentdesk-init.mjs",
+    "agentdesk:start": "node scripts/agentdesk-start.mjs",
+    "agentdesk:mcp": "node scripts/agentdesk-mcp.mjs",
+    "agentdesk:doctor": "node scripts/agentdesk-doctor.mjs",
+    "agentdesk:smoke": "node scripts/agentdesk-smoke.mjs",
+    "agentdesk:stop": "node scripts/agentdesk-stop.mjs",
+    "agentdesk:agent": "node scripts/agentdesk-agent.mjs",
+    "agentdesk:watch": "node scripts/agentdesk-watch.mjs",
+    "agentdesk:demo": "node scripts/agentdesk-demo.mjs",
+    "agentdesk:status": "node scripts/agentdesk-status.mjs",
+    "agentdesk:reset": "node scripts/agentdesk-reset.mjs",
+    "agentdesk:install": "node scripts/agentdesk-install.mjs",
+    "prepublishOnly": "npm run check",
+    "check": "node --check scripts/agentdesk-start.mjs && node --check scripts/agentdesk-stop.mjs && node --check scripts/agentdesk-init.mjs && node --check scripts/agentdesk-mcp.mjs && node --check scripts/agentdesk-doctor.mjs && node --check scripts/agentdesk-smoke.mjs && node --check scripts/agentdesk-agent.mjs && node --check scripts/agentdesk-watch.mjs && node --check scripts/agentdesk-demo.mjs && node --check scripts/agentdesk-status.mjs && node --check scripts/agentdesk-reset.mjs && node --check scripts/agentdesk-install.mjs && npm --prefix packages/frontend run lint && npm --prefix packages/frontend run build"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  }
+}

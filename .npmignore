@@ -1,0 +1,8 @@
+.agentdesk/
+**/__pycache__/
+**/*.pyc
+packages/backend/*.egg-info/
+packages/frontend/dist/
+packages/frontend/node_modules/
+packages/frontend/src/assets/react.svg
+packages/frontend/src/assets/vite.svg

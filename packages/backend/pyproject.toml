@@ -1,0 +1,36 @@
+[project]
+name = "agentdesk-backend"
+version = "0.1.0"
+description = "FastAPI backend for AgentDesk local sandbox sessions."
+requires-python = ">=3.11"
+dependencies = [
+  "aiofiles",
+  "aiohttp",
+  "numpy",
+  "fastapi",
+  "gitpython",
+  "mcp",
+  "pillow",
+  "playwright",
+  "psutil",
+  "pywinpty; sys_platform == 'win32'",
+  "ptyprocess; sys_platform != 'win32'",
+  "pydantic-settings",
+  "tomli; python_version < '3.11'",
+  "uvicorn[standard]",
+]
+
+[project.optional-dependencies]
+dev = [
+  "httpx",
+  "pytest",
+  "pytest-asyncio",
+  "ruff",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

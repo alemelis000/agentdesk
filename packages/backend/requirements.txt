@@ -1,0 +1,18 @@
+aiofiles
+aiohttp
+httpx
+rich>=13
+fastapi[all]
+gitpython
+mcp
+numpy
+pillow
+playwright
+psutil
+pydantic>=2.0
+pydantic-settings
+tomli; python_version < '3.11'
+uvicorn[standard]
+sse-starlette
+pywinpty; sys_platform == 'win32'
+ptyprocess; sys_platform != 'win32'

@@ -1,0 +1,14 @@
+[security]
+blocked_commands = [
+  "rm\\s+-rf\\s+/",
+  "curl\\b.*\\|\\s*sh",
+  "wget\\b.*\\|\\s*sh",
+]
+protected_files = [
+  ".env",
+  ".env.*",
+  "*.pem",
+  "*.key",
+  "credentials.json",
+  ".ssh/*",
+]

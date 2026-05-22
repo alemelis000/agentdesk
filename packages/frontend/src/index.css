@@ -1,0 +1,94 @@
+@import "tailwindcss";
+
+@theme {
+  --color-agent-ink: #1a1a18;
+  --color-agent-muted: #6b6b68;
+  --color-agent-faint: #a09f9a;
+  --color-agent-soft: #f5f4f0;
+  --color-agent-border: #e2e0da;
+  --color-agent-border-strong: #d1cfc8;
+}
+
+:root {
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  color: #1a1a18;
+  background: #f8f8f7;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+}
+
+button {
+  font: inherit;
+}
+
+@layer components {
+  .agent-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    border-width: 1px;
+    border-color: var(--color-agent-border);
+    border-radius: 4px;
+    background: transparent;
+    padding: 3px 9px;
+    font-size: 11px;
+    line-height: 1;
+    transition:
+      background 150ms ease,
+      border-color 150ms ease,
+      color 150ms ease;
+  }
+
+  .agent-button:hover {
+    background: var(--color-agent-soft);
+  }
+
+  .status-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--color-agent-muted);
+    font-size: 10px;
+  }
+
+  .status-pill {
+    border: 1px solid var(--color-agent-border);
+    border-radius: 3px;
+    background: #ffffff;
+    padding: 1px 5px;
+    color: #3d3c38;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 9px;
+  }
+
+  .status-divider {
+    width: 1px;
+    height: 12px;
+    background: var(--color-agent-border);
+  }
+
+  .guardrail-button {
+    flex: 1;
+    border-width: 1px;
+    border-radius: 4px;
+    padding: 6px;
+    font-size: 11px;
+  }
+}
