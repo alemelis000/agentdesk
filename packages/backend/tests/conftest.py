@@ -57,6 +57,7 @@ def _build_services(workspace: Path):
     from app.features.agent_memory import AgentMemory
     from app.features.audit import AuditLog
     from app.features.cassettes import CassetteStore
+    from app.features.context_engine import ContextEngine
     from app.features.cost import CostTracker
     from app.features.flows import FlowManager
     from app.features.goal_checker import GoalChecker
@@ -64,6 +65,7 @@ def _build_services(workspace: Path):
     from app.features.mocking import MockingEngine
     from app.features.network_proxy import NetworkProxy
     from app.features.observations import ObservationLog
+    from app.features.port_scanner import PortScanner
     from app.features.recording import RecordingSession
     from app.features.resources import ResourceMonitor
     from app.features.session_manager import SessionManager
@@ -100,6 +102,12 @@ def _build_services(workspace: Path):
     proxy.get_requests = MagicMock(return_value=[])
     proxy.clear = MagicMock()
 
+    # Stub the port scanner — avoids real network probing in tests
+    port_scanner = MagicMock(spec=PortScanner)
+    port_scanner.scan = AsyncMock(return_value=[])
+    port_scanner.primary = None
+    port_scanner.get_primary_url = MagicMock(return_value=None)
+
     return AppServices(
         sandbox=sandbox,
         filesystem=WorkspaceFilesystem(workspace),
@@ -122,6 +130,8 @@ def _build_services(workspace: Path):
         cassettes=CassetteStore(workspace),
         test_runner=TestRunner(workspace),
         webhooks=WebhookReceiver(),
+        port_scanner=port_scanner,
+        context=ContextEngine(workspace),
     )
 
 

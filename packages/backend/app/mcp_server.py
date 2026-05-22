@@ -130,7 +130,7 @@ async def list_tools() -> list[Tool]:
                 "type": "object",
                 "properties": {
                     "command": {"type": "string"},
-                    "timeout": {"type": "integer", "default": 30},
+                    "timeout": {"type": "integer", "default": 30, "description": "Timeout in seconds (1–600). Default 30."},
                     "workdir": {"type": "string"},
                     "auto_screenshot": {
                         "type": "boolean",

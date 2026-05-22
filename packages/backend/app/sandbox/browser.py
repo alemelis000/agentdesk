@@ -347,7 +347,8 @@ class BrowserController:
         browser_url = self._browser_reachable_url(url)
 
         async def _capture_viewport(name: str, vp: dict) -> tuple[str, str]:
-            page = await self._context.new_page(viewport=vp)  # type: ignore[union-attr]
+            page = await self._context.new_page()  # type: ignore[union-attr]
+            await page.set_viewport_size(vp)
             try:
                 await page.goto(browser_url, wait_until="domcontentloaded", timeout=30_000)
                 raw = await page.screenshot(type="png", full_page=True)
@@ -519,7 +520,8 @@ class BrowserController:
         if self._page and not self._page.is_closed():
             return self._page
 
-        self._page = await self._context.new_page(viewport={"width": 1280, "height": 800})
+        self._page = await self._context.new_page()
+        await self._page.set_viewport_size({"width": 1280, "height": 800})
         self._page.on("console", self._on_console)
         self._page.on("pageerror", self._on_page_error)
         self._page.on("requestfailed", self._on_request_failed)

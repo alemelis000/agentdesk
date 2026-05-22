@@ -96,7 +96,7 @@ class WriteFileRequest(BaseModel):
 
 class ExecuteCommandRequest(BaseModel):
     command: str
-    timeout: int = Field(default=30, ge=1, le=300)
+    timeout: int = Field(default=30, ge=1, le=600, description="Timeout in seconds (1–600). Default 30.")
     workdir: str = "/workspace"
 
 

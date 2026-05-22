@@ -182,6 +182,8 @@ async def browser_screenshot(payload: ScreenshotRequest, request: Request):
         preview = await app_services.browser.screenshot(browser_url(payload.url, app_services))
     except PlaywrightError as error:
         raise HTTPException(status_code=502, detail=str(error)) from error
+    except (RuntimeError, OSError) as error:
+        raise HTTPException(status_code=503, detail=f"Browser unavailable: {error}") from error
     await event_bus.emit(app_services.sandbox.get_session().id, {"type": "SCREENSHOT", "preview": preview.model_dump()})
     app_services.audit.record("browser_action", {"action": "screenshot", "url": preview.url, "source": "http"})
     return preview
@@ -208,6 +210,8 @@ async def browser_action(payload: BrowserActionRequest, request: Request):
         raise HTTPException(status_code=400, detail=str(error)) from error
     except PlaywrightError as error:
         raise HTTPException(status_code=502, detail=str(error)) from error
+    except (RuntimeError, OSError) as error:
+        raise HTTPException(status_code=503, detail=f"Browser unavailable: {error}") from error
     await event_bus.emit(app_services.sandbox.get_session().id, {"type": "SCREENSHOT", "preview": preview.model_dump()})
     app_services.audit.record("browser_action", {"action": payload.action, "url": preview.url, "source": "http"})
     return preview
