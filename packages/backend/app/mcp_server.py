@@ -28,6 +28,7 @@ from app.sandbox.browser import BrowserController
 from app.sandbox.filesystem import WorkspaceFilesystem
 from app.sandbox.manager import SandboxManager
 from app.services import AppServices
+from app.ws.events import event_bus
 from mcp.server import Server
 from mcp.types import (
     GetPromptResult,
@@ -197,12 +198,20 @@ async def list_tools() -> list[Tool]:
         ),
         Tool(
             name="manage_snapshots",
-            description="List workspace snapshots or roll back to a previous state.",
+            description=(
+                "Manage workspace snapshots. "
+                "list: show all snapshots. "
+                "create: take a new snapshot with an optional label. "
+                "rollback: revert workspace to a previous snapshot. "
+                "diff: show what changed between two snapshots (or snapshot → HEAD)."
+            ),
             inputSchema={
                 "type": "object",
                 "properties": {
-                    "action": {"type": "string", "enum": ["list", "rollback"]},
-                    "snapshot_id": {"type": "string"},
+                    "action": {"type": "string", "enum": ["list", "create", "rollback", "diff"]},
+                    "snapshot_id": {"type": "string", "description": "Target snapshot ID (rollback / diff)"},
+                    "label": {"type": "string", "description": "Human-readable label for the new snapshot (create)"},
+                    "base_snapshot_id": {"type": "string", "description": "Base snapshot for diff (defaults to HEAD)"},
                 },
                 "required": ["action"],
             },
@@ -673,6 +682,115 @@ async def list_tools() -> list[Tool]:
                 },
             },
         ),
+        Tool(
+            name="sandbox_status",
+            description=(
+                "Return a full snapshot of the current sandbox state: CPU & RAM usage, "
+                "open dev-server ports, recent snapshots, session info, mocking status, "
+                "and the configured target URL. Call this to orient yourself at any time."
+            ),
+            inputSchema={"type": "object", "properties": {}},
+        ),
+        Tool(
+            name="guardrail_policy",
+            description=(
+                "Inspect and modify the guardrail policy at runtime.\n\n"
+                "get: return the full policy (built-in patterns, project rules, runtime rules, protected paths).\n"
+                "add_rule: add a temporary blocked-command regex (survives until restart).\n"
+                "remove_rule: remove a previously added runtime rule.\n"
+                "check: dry-run a command to see whether it would be blocked — and why."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "action": {
+                        "type": "string",
+                        "enum": ["get", "add_rule", "remove_rule", "check"],
+                        "default": "get",
+                    },
+                    "pattern": {"type": "string", "description": "Regex pattern to add/remove (add_rule / remove_rule)"},
+                    "command": {"type": "string", "description": "Command to dry-run (check)"},
+                },
+                "required": ["action"],
+            },
+        ),
+        Tool(
+            name="log_stream",
+            description=(
+                "Read recent WebSocket events buffered by the AgentDesk event bus — "
+                "stdout/stderr output, browser events, guardrail blocks, goal results, etc.\n\n"
+                "session_id: which session to read (defaults to current). "
+                "event_type: filter by event type string. "
+                "pattern: case-insensitive regex filter over the full event body. "
+                "limit: max events to return (default 50, max 200)."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "session_id": {"type": "string", "description": "Session ID (defaults to current session)"},
+                    "event_type": {"type": "string", "description": "Filter by event type (e.g. 'command_output', 'browser_action')"},
+                    "pattern": {"type": "string", "description": "Case-insensitive regex to match anywhere in the event"},
+                    "limit": {"type": "integer", "default": 50, "description": "Max events to return (1–200)"},
+                },
+            },
+        ),
+        Tool(
+            name="mock_api_manager",
+            description=(
+                "CRUD for custom mock HTTP endpoints served at /v1/mock/custom/<path>.\n\n"
+                "add: register a new mock endpoint (method + path + status + body + optional delay).\n"
+                "list: show all registered custom endpoints.\n"
+                "delete: remove an endpoint by key (METHOD:/path).\n"
+                "clear: remove all custom endpoints.\n\n"
+                "Example: add GET /api/users → [{\"id\":1,\"name\":\"Alice\"}] with status 200.\n"
+                "The endpoint is immediately available at POST /v1/mock/custom/api/users."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "action": {
+                        "type": "string",
+                        "enum": ["add", "list", "delete", "clear"],
+                        "default": "list",
+                    },
+                    "method": {"type": "string", "default": "GET", "description": "HTTP method (add only)"},
+                    "path": {"type": "string", "description": "URL path, e.g. /api/users (add only)"},
+                    "status": {"type": "integer", "default": 200, "description": "HTTP status code to return (add only)"},
+                    "body": {"description": "JSON body to return — any JSON value (add only)"},
+                    "delay_ms": {"type": "integer", "default": 0, "description": "Simulated latency in milliseconds (add only)"},
+                    "key": {"type": "string", "description": "Endpoint key METHOD:/path (delete only)"},
+                },
+                "required": ["action"],
+            },
+        ),
+        Tool(
+            name="approval_gate",
+            description=(
+                "Pause execution and ask the human operator for approval before proceeding.\n\n"
+                "request: emit an AWAITING_APPROVAL event over WebSocket and block until the operator "
+                "responds (allow or deny) or the timeout elapses.\n"
+                "resolve: programmatically resolve a pending approval (useful for testing).\n\n"
+                "Use this before any irreversible action: deploying to production, sending emails, "
+                "deleting data, making financial transactions."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "action": {
+                        "type": "string",
+                        "enum": ["request", "resolve"],
+                        "default": "request",
+                    },
+                    "message": {"type": "string", "description": "Human-readable description of what is about to happen"},
+                    "details": {"type": "object", "description": "Structured details (command, target, estimated impact, etc.)"},
+                    "timeout": {"type": "integer", "default": 120, "description": "Seconds to wait for human response"},
+                    "session_id": {"type": "string", "description": "Session ID (defaults to current session)"},
+                    "request_id": {"type": "string", "description": "ID of the pending request to resolve (resolve only)"},
+                    "allow": {"type": "boolean", "description": "Whether to allow or deny (resolve only)"},
+                },
+                "required": ["action"],
+            },
+        ),
     ]
 
 
@@ -1107,6 +1225,11 @@ async def call_tool(name: str, arguments: dict[str, Any]) -> list[TextContent | 
                 "success": True,
                 "snapshots": [s.model_dump() for s in services.snapshots.list_snapshots()],
             }))]
+        if action == "create":
+            label = str(arguments.get("label") or "manual snapshot")
+            snap = services.snapshots.create_snapshot(label)
+            services.audit.record("snapshot_created", {"label": label, "snapshot_id": snap.id, "source": "mcp"})
+            return [TextContent(type="text", text=json.dumps({"success": True, "snapshot": snap.model_dump()}))]
         if action == "rollback":
             sid = str(arguments.get("snapshot_id", ""))
             if not sid:
@@ -1116,6 +1239,35 @@ async def call_tool(name: str, arguments: dict[str, Any]) -> list[TextContent | 
                 return [TextContent(type="text", text=json.dumps({"success": False, "error": f"Snapshot {sid!r} not found or git snapshots disabled"}))]
             services.audit.record("snapshot_rollback", {"snapshot_id": sid, "source": "mcp"})
             return [TextContent(type="text", text=json.dumps({"success": True, "snapshot_id": sid}))]
+        if action == "diff":
+            import subprocess as _sub
+            workspace = services.filesystem.workspace_dir
+            sid = str(arguments.get("snapshot_id") or "")
+            base = str(arguments.get("base_snapshot_id") or "HEAD")
+            # Resolve snapshot_id to its git hash if available
+            if sid:
+                target_snap = next(
+                    (s for s in services.snapshots.list_snapshots() if s.id == sid or (s.hash and s.hash == sid)),
+                    None,
+                )
+                ref_b = target_snap.hash if target_snap and target_snap.hash else sid
+            else:
+                ref_b = "HEAD"
+            try:
+                diff_r = _sub.run(
+                    ["git", "diff", base, ref_b, "--unified=3", "--stat"],
+                    cwd=workspace, capture_output=True, text=True, timeout=15,
+                )
+                diff_text = "\n".join(diff_r.stdout.splitlines()[:300])
+                return [TextContent(type="text", text=json.dumps({
+                    "success": True,
+                    "base": base,
+                    "target": ref_b,
+                    "diff": diff_text,
+                    "error": diff_r.stderr.strip() if diff_r.returncode != 0 else None,
+                }))]
+            except Exception as exc:
+                return [TextContent(type="text", text=json.dumps({"success": False, "error": str(exc)}))]
         return [TextContent(type="text", text=json.dumps({"success": False, "error": f"Unknown action: {action}"}))]
 
     # ── search_workspace ─────────────────────────────────────────────────────
@@ -1668,5 +1820,193 @@ async def call_tool(name: str, arguments: dict[str, Any]) -> list[TextContent | 
         return [TextContent(type="text", text=json.dumps({
             "success": True, "event": event, "webhook_url": f"POST {webhook_path}",
         }))]
+
+    # ── sandbox_status ────────────────────────────────────────────────────────
+    if name == "sandbox_status":
+        res = services.resources.current()
+        session = services.sandbox.get_session()
+        snaps = services.snapshots.list_snapshots()
+        mock_info = services.mocking.get_scenario_info()
+        # Port scanner — use cached primary; skip slow re-scan
+        primary_url = services.port_scanner.get_primary_url()
+        return [TextContent(type="text", text=json.dumps({
+            "success": True,
+            "resources": {"cpu_percent": res.cpu, "ram_mb": res.ramMb},
+            "session": {
+                "id": session.id,
+                "status": session.status,
+                "project_dir": session.project_dir,
+                "target_url": session.target_url,
+            },
+            "snapshots": {
+                "total": len(snaps),
+                "latest": snaps[-1].model_dump() if snaps else None,
+            },
+            "mocking": {
+                "enabled": mock_info["enabled"],
+                "scenario": mock_info["scenario"],
+            },
+            "primary_dev_url": primary_url,
+        }))]
+
+    # ── guardrail_policy ──────────────────────────────────────────────────────
+    if name == "guardrail_policy":
+        gp_action = str(arguments.get("action", "get"))
+
+        if gp_action == "get":
+            return [TextContent(type="text", text=json.dumps({"success": True, **services.guardrails.get_policy()}))]
+
+        if gp_action == "add_rule":
+            pattern = str(arguments.get("pattern") or "")
+            if not pattern:
+                return [TextContent(type="text", text=json.dumps({"success": False, "error": "pattern required"}))]
+            try:
+                added = services.guardrails.add_runtime_rule(pattern)
+                return [TextContent(type="text", text=json.dumps({
+                    "success": True,
+                    "added": added,
+                    "pattern": pattern,
+                    "note": "Rule already existed" if not added else "Rule added (survives until restart)",
+                }))]
+            except Exception as exc:
+                return [TextContent(type="text", text=json.dumps({"success": False, "error": f"Invalid regex: {exc}"}))]
+
+        if gp_action == "remove_rule":
+            pattern = str(arguments.get("pattern") or "")
+            if not pattern:
+                return [TextContent(type="text", text=json.dumps({"success": False, "error": "pattern required"}))]
+            removed = services.guardrails.remove_runtime_rule(pattern)
+            return [TextContent(type="text", text=json.dumps({"success": True, "removed": removed, "pattern": pattern}))]
+
+        if gp_action == "check":
+            command = str(arguments.get("command") or "")
+            if not command:
+                return [TextContent(type="text", text=json.dumps({"success": False, "error": "command required"}))]
+            result = services.guardrails.check(command)
+            return [TextContent(type="text", text=json.dumps({
+                "success": True,
+                "command": command,
+                "blocked": result.blocked,
+                "reason": result.reason,
+                "policy_source": result.policy_source,
+            }))]
+
+        return [TextContent(type="text", text=json.dumps({"success": False, "error": f"Unknown action: {gp_action}"}))]
+
+    # ── log_stream ────────────────────────────────────────────────────────────
+    if name == "log_stream":
+        sid = str(arguments.get("session_id") or services.session_manager.info().get("session_id", ""))
+        event_type = arguments.get("event_type")
+        pattern = arguments.get("pattern")
+        limit = min(int(arguments.get("limit") or 50), 200)
+        events = event_bus.get_recent_events(
+            session_id=sid,
+            event_type=event_type,
+            pattern=pattern,
+            limit=limit,
+        )
+        return [TextContent(type="text", text=json.dumps({
+            "success": True,
+            "session_id": sid,
+            "count": len(events),
+            "events": events,
+        }))]
+
+    # ── mock_api_manager ──────────────────────────────────────────────────────
+    if name == "mock_api_manager":
+        ma_action = str(arguments.get("action", "list"))
+
+        if ma_action == "list":
+            return [TextContent(type="text", text=json.dumps({
+                "success": True,
+                "endpoints": services.mocking.list_endpoints(),
+            }))]
+
+        if ma_action == "add":
+            path = str(arguments.get("path") or "")
+            if not path:
+                return [TextContent(type="text", text=json.dumps({"success": False, "error": "path required"}))]
+            key = services.mocking.add_endpoint(
+                method=str(arguments.get("method") or "GET"),
+                path=path,
+                status=int(arguments.get("status") or 200),
+                body=arguments.get("body"),
+                delay_ms=int(arguments.get("delay_ms") or 0),
+            )
+            return [TextContent(type="text", text=json.dumps({
+                "success": True,
+                "key": key,
+                "url": f"/v1/mock/custom{path if path.startswith('/') else '/' + path}",
+                "note": "Endpoint immediately available",
+            }))]
+
+        if ma_action == "delete":
+            key = str(arguments.get("key") or "")
+            if not key:
+                return [TextContent(type="text", text=json.dumps({"success": False, "error": "key required (format: METHOD:/path)"}))]
+            deleted = services.mocking.delete_endpoint(key)
+            return [TextContent(type="text", text=json.dumps({"success": deleted, "key": key}))]
+
+        if ma_action == "clear":
+            count = services.mocking.clear_endpoints()
+            return [TextContent(type="text", text=json.dumps({"success": True, "deleted": count}))]
+
+        return [TextContent(type="text", text=json.dumps({"success": False, "error": f"Unknown action: {ma_action}"}))]
+
+    # ── approval_gate ─────────────────────────────────────────────────────────
+    if name == "approval_gate":
+        ag_action = str(arguments.get("action", "request"))
+        sid = str(arguments.get("session_id") or services.session_manager.info().get("session_id", ""))
+
+        if ag_action == "request":
+            message = str(arguments.get("message") or "Agent is requesting approval to proceed.")
+            details = arguments.get("details") or {}
+            timeout = int(arguments.get("timeout") or 120)
+            import uuid as _uuid
+            request_id = str(_uuid.uuid4())
+            event = {
+                "type": "AWAITING_APPROVAL",
+                "message": message,
+                "details": details,
+            }
+            services.audit.record("approval_requested", {
+                "request_id": request_id,
+                "message": message,
+                "session_id": sid,
+                "source": "mcp",
+            })
+            try:
+                allowed = await event_bus.request_guardrail_approval(
+                    session_id=sid,
+                    event=event,
+                    request_id=request_id,
+                    timeout=timeout,
+                )
+            except TimeoutError:
+                allowed = False
+            services.audit.record("approval_resolved", {
+                "request_id": request_id,
+                "allowed": allowed,
+                "session_id": sid,
+                "source": "mcp",
+            })
+            return [TextContent(type="text", text=json.dumps({
+                "success": True,
+                "allowed": allowed,
+                "request_id": request_id,
+                "message": "Approved — proceed." if allowed else "Denied — stop and inform the user.",
+            }))]
+
+        if ag_action == "resolve":
+            request_id = str(arguments.get("request_id") or "")
+            allow = bool(arguments.get("allow", True))
+            event_bus.resolve_guardrail(session_id=sid, allow=allow, request_id=request_id)
+            return [TextContent(type="text", text=json.dumps({
+                "success": True,
+                "request_id": request_id,
+                "resolved_as": "allowed" if allow else "denied",
+            }))]
+
+        return [TextContent(type="text", text=json.dumps({"success": False, "error": f"Unknown action: {ag_action}"}))]
 
     return [TextContent(type="text", text=f"Unknown AgentDesk MCP tool: {name}")]

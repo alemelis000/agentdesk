@@ -33,6 +33,7 @@ class GuardrailsEngine:
         self._policy_path = project_dir / "agentdesk.toml"
         self._policy_mtime: float = 0.0
         self._project_policy: dict = {}
+        self._runtime_blocked: list[str] = []  # mutable at runtime via MCP
         self._refresh_policy()
 
     @property
@@ -50,10 +51,42 @@ class GuardrailsEngine:
             self._project_policy = self._load_project_policy()
             self._policy_mtime = mtime
 
+    # ── Runtime rule management ────────────────────────────────────────────────
+
+    def get_policy(self) -> dict:
+        """Return full policy snapshot for the guardrail_policy MCP tool."""
+        return {
+            "builtin_blocked": DEFAULT_BLOCKED,
+            "project_blocked": self.project_policy.get("security", {}).get("blocked_commands", []),
+            "runtime_blocked": list(self._runtime_blocked),
+            "protected_paths": self.project_policy.get("security", {}).get("protected_files", DEFAULT_PROTECTED_PATHS),
+            "policy_file": str(self._policy_path),
+            "policy_file_exists": self._policy_path.exists(),
+        }
+
+    def add_runtime_rule(self, pattern: str) -> bool:
+        """Add a temporary blocked-command regex rule (survives only until restart)."""
+        if pattern not in self._runtime_blocked:
+            re.compile(pattern)  # raises re.error if invalid
+            self._runtime_blocked.append(pattern)
+            return True
+        return False
+
+    def remove_runtime_rule(self, pattern: str) -> bool:
+        """Remove a previously added runtime rule."""
+        if pattern in self._runtime_blocked:
+            self._runtime_blocked.remove(pattern)
+            return True
+        return False
+
     def check(self, command: str) -> GuardrailResult:
         for pattern in DEFAULT_BLOCKED:
             if re.search(pattern, command, re.IGNORECASE):
                 return GuardrailResult(blocked=True, reason=f"Matches built-in blocked pattern: {pattern}", policy_source="builtin")
+
+        for pattern in self._runtime_blocked:
+            if re.search(pattern, command, re.IGNORECASE):
+                return GuardrailResult(blocked=True, reason=f"Blocked by runtime rule: {pattern}", policy_source="runtime")
 
         project_blocked = self.project_policy.get("security", {}).get("blocked_commands", [])
         for pattern in project_blocked:

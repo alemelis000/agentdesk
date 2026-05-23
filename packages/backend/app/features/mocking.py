@@ -44,6 +44,17 @@ SCENARIOS: dict[str, str] = {
 }
 
 
+# ── Custom HTTP endpoints ─────────────────────────────────────────────────────
+
+@dataclass
+class CustomEndpoint:
+    method: str          # "GET", "POST", …
+    path: str            # "/api/users"
+    status: int          # 200
+    body: Any            # JSON-serialisable
+    delay_ms: int = 0    # simulated latency
+
+
 # ── State ─────────────────────────────────────────────────────────────────────
 
 @dataclass
@@ -63,6 +74,35 @@ class MockingState:
 class MockingEngine:
     def __init__(self) -> None:
         self.state = MockingState()
+        self._custom_endpoints: dict[str, CustomEndpoint] = {}  # key = "METHOD:/path"
+
+    # ── Custom endpoint CRUD ──────────────────────────────────────────────────
+
+    def add_endpoint(self, method: str, path: str, status: int, body: Any, delay_ms: int = 0) -> str:
+        """Register a custom mock HTTP endpoint. Returns the endpoint key."""
+        if not path.startswith("/"):
+            path = "/" + path
+        key = f"{method.upper()}:{path}"
+        self._custom_endpoints[key] = CustomEndpoint(method.upper(), path, status, body, delay_ms)
+        return key
+
+    def list_endpoints(self) -> list[dict]:
+        return [
+            {"key": k, "method": e.method, "path": e.path,
+             "status": e.status, "body": e.body, "delay_ms": e.delay_ms}
+            for k, e in self._custom_endpoints.items()
+        ]
+
+    def delete_endpoint(self, key: str) -> bool:
+        return bool(self._custom_endpoints.pop(key, None))
+
+    def clear_endpoints(self) -> int:
+        n = len(self._custom_endpoints)
+        self._custom_endpoints.clear()
+        return n
+
+    def resolve_endpoint(self, method: str, path: str) -> CustomEndpoint | None:
+        return self._custom_endpoints.get(f"{method.upper()}:{path}")
 
     # ── Control ───────────────────────────────────────────────────────────────
 

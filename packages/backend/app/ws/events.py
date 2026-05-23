@@ -1,13 +1,16 @@
 import asyncio
 import contextlib
 import logging
-from collections import defaultdict
+from collections import defaultdict, deque
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import WebSocket
 
 logger = logging.getLogger(__name__)
+
+_BUFFER_MAXLEN = 500  # ring buffer size per-session
 
 
 @dataclass
@@ -21,6 +24,8 @@ class EventBus:
     def __init__(self) -> None:
         self._sessions: dict[str, SessionConnections] = defaultdict(SessionConnections)
         self._lock = asyncio.Lock()
+        # Per-session ring buffer — stores recent events for log_stream MCP tool
+        self._buffers: dict[str, deque[dict]] = defaultdict(lambda: deque(maxlen=_BUFFER_MAXLEN))
 
     async def connect(self, session_id: str, websocket: WebSocket) -> None:
         await websocket.accept()
@@ -32,6 +37,11 @@ class EventBus:
             self._sessions[session_id].clients.discard(websocket)
 
     async def emit(self, session_id: str, event: dict[str, Any]) -> None:
+        # Buffer every event for log_stream queries
+        self._buffers[session_id].append({
+            **event,
+            "_ts": datetime.now(UTC).isoformat(),
+        })
         connections = list(self._sessions[session_id].clients)
         for websocket in connections:
             with contextlib.suppress(RuntimeError):
@@ -53,6 +63,23 @@ class EventBus:
             return await asyncio.wait_for(future, timeout=timeout)
         finally:
             self._sessions[session_id].approval_futures.pop(key, None)
+
+    def get_recent_events(
+        self,
+        session_id: str,
+        event_type: str | None = None,
+        pattern: str | None = None,
+        limit: int = 50,
+    ) -> list[dict]:
+        """Return the most recent buffered events for a session, newest last."""
+        import re as _re
+        buf = list(self._buffers.get(session_id, []))
+        if event_type:
+            buf = [e for e in buf if e.get("type") == event_type]
+        if pattern:
+            rx = _re.compile(pattern, _re.IGNORECASE)
+            buf = [e for e in buf if rx.search(str(e))]
+        return buf[-limit:]
 
     def resolve_guardrail(self, session_id: str, allow: bool, request_id: str = "") -> None:
         session = self._sessions.get(session_id)

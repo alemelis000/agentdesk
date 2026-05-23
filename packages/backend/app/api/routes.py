@@ -846,3 +846,30 @@ async def clear_context_notes(request: Request):
 async def get_context_changelog(request: Request, limit: int = 20):
     svc: AppServices = request.app.state.services
     return {"changelog": svc.context.get_changelog(limit)}
+
+
+# ── Custom mock HTTP endpoints (served by mock_api_manager MCP tool) ──────────
+
+@router.api_route(
+    "/v1/mock/custom/{path:path}",
+    methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+)
+async def serve_custom_mock_endpoint(path: str, request: Request):
+    """Serve a custom mock HTTP endpoint registered via the mock_api_manager MCP tool."""
+    svc: AppServices = request.app.state.services
+    endpoint = svc.mocking.resolve_endpoint(request.method, f"/{path}")
+    if endpoint is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No mock endpoint registered for {request.method} /{path}. "
+                   f"Use mock_api_manager action=add to create one.",
+        )
+    if endpoint.delay_ms > 0:
+        await asyncio.sleep(endpoint.delay_ms / 1000.0)
+    import json as _json
+    return Response(
+        content=_json.dumps(endpoint.body),
+        status_code=endpoint.status,
+        media_type="application/json",
+        headers={"X-AgentDesk-Mock": "custom"},
+    )
